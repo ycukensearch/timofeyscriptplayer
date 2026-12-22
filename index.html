@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TimofeyScript Player</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #121316;
+            color: #e4e6eb;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .player-bar {
+            height: 40px;
+            background-color: #1c1e24;
+            border-bottom: 1px solid #2d3039;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            user-select: none;
+            z-index: 100;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            color: #ff9f43;
+        }
+        .brand-badge {
+            background: rgba(255, 159, 67, 0.15);
+            border: 1px solid rgba(255, 159, 67, 0.4);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+        .status-text {
+            font-size: 13px;
+            color: #9ba1a6;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 40%;
+        }
+        .player-controls {
+            display: flex;
+            gap: 8px;
+        }
+        .btn {
+            background-color: #2a2d37;
+            color: #e4e6eb;
+            border: 1px solid #3a3f4b;
+            padding: 4px 12px;
+            border-radius: 5px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn:hover:not(:disabled) {
+            background-color: #383c4a;
+            border-color: #ff9f43;
+        }
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background-color: #ff9f43;
+            color: #121316;
+            border-color: #ff9f43;
+            font-weight: 600;
+        }
+        .btn-primary:hover {
+            background-color: #ffb168 !important;
+        }
+        .stage {
+            flex: 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: calc(100% - 40px);
+        }
+        .splash-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 40px;
+            border: 2px dashed #323642;
+            border-radius: 16px;
+            background-color: #181a20;
+            max-width: 500px;
+            width: 90%;
+            transition: all 0.2s ease;
+        }
+        .splash-screen.dragover {
+            border-color: #ff9f43;
+            background-color: #22201e;
+            transform: scale(1.02);
+        }
+        .logo-icon {
+            font-size: 54px;
+            margin-bottom: 16px;
+            filter: drop-shadow(0 4px 12px rgba(255, 159, 67, 0.3));
+        }
+        .splash-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+        .splash-desc {
+            font-size: 14px;
+            color: #8e949e;
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+        .splash-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .drop-hint {
+            margin-top: 16px;
+            font-size: 12px;
+            color: #636872;
+        }
+        iframe#runtimeFrame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            background-color: #ffffff;
+            display: none;
+        }
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="player-bar">
+        <div class="brand">
+            <span>▶ TimofeyScript Player</span>
+            <span class="brand-badge">v2.0</span>
+        </div>
+
+        <div class="status-text" id="statusBar">Ожидание файла...</div>
+
+        <div class="player-controls">
+            <label class="btn btn-primary" for="filePicker">📄 Файл</label>
+            <input type="file" id="filePicker" accept=".timofeyscript">
+            <label class="btn" for="folderPicker" title="Открыть папку со скриптом и медиафайлами">📁 Папка</label>
+            <input type="file" id="folderPicker" webkitdirectory directory multiple>
+            <button class="btn" id="reloadBtn" disabled title="Перезапустить">🔄 Заново</button>
+            <button class="btn" id="fullscreenBtn" disabled title="На весь экран">⛶</button>
+            <button class="btn" id="ejectBtn" disabled title="Извлечь файл">⏏ Закрыть</button>
+        </div>
+    </div>
+
+    <div class="stage" id="stageArea">
+        <div class="splash-screen" id="splashScreen">
+            <div class="logo-icon">⚡</div>
+            <div class="splash-title">TimofeyScript Player</div>
+            <div class="splash-desc">
+                Среда воспроизведения интерактивных страниц формата <b>.timofeyscript</b> с поддержкой видео, звука, картинок и дизайна.
+            </div>
+            <div class="splash-actions">
+                <label class="btn btn-primary" style="padding: 10px 20px; font-size: 14px;" for="filePicker">
+                    📄 Открыть файл
+                </label>
+                <label class="btn" style="padding: 10px 20px; font-size: 14px;" for="folderPicker">
+                    📁 Открыть папку проекта
+                </label>
+            </div>
+            <div class="drop-hint">или просто перетащите файл / папку прямо в это окно</div>
+        </div>
+
+        <iframe id="runtimeFrame" sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-top-navigation"></iframe>
+    </div>
+    <script>
+        const filePicker = document.getElementById('filePicker');
+        const folderPicker = document.getElementById('folderPicker');
+        const splashScreen = document.getElementById('splashScreen');
+        const runtimeFrame = document.getElementById('runtimeFrame');
+        const statusBar = document.getElementById('statusBar');
+        const stageArea = document.getElementById('stageArea');
+
+        const reloadBtn = document.getElementById('reloadBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const ejectBtn = document.getElementById('ejectBtn');
+
+        let activeFileContent = null;
+        let activeFileName = '';
+        let assetMap = {}; // Карта локальных файлов (имя файла -> временная ссылка blob:)
+
+        function resolveAsset(src) {
+            const cleanName = src.split('/').pop().split('\\').pop();
+            return assetMap[cleanName] || src;
+        }
+
+        function parseTimofeyScript(source) {
+            let output = source;
+
+            const tagMap = [
+                { pattern: /\(ДОСТУП_ТИМОФЕЙСКРИПТ\)/gi, html: '<!DOCTYPE html>' },
+                { pattern: /\(ТИМОФЕЙСКРИПТ\)/gi, html: '<html>' },
+                { pattern: /\(\/ТИМОФЕЙСКРИПТ\)/gi, html: '</html>' },
+                { pattern: /\(ХЕАД\)/gi, html: '<head>' },
+                { pattern: /\(\/ХЕАД\)/gi, html: '</head>' },
+                { pattern: /\(ТИТЛ\)/gi, html: '<title>' },
+                { pattern: /\(\/ТИТЛ\)/gi, html: '</title>' },
+                { pattern: /\(БОДИ\)/gi, html: '<body>' },
+                { pattern: /\(\/БОДИ\)/gi, html: '</body>' },
+                { pattern: /\(ЗАГОЛОВОК\)/gi, html: '<h1>' },
+                { pattern: /\(\/ЗАГОЛОВОК\)/gi, html: '</h1>' },
+                { pattern: /\(ТЕКСТ\)/gi, html: '<p>' },
+                { pattern: /\(\/ТЕКСТ\)/gi, html: '</p>' },
+                { pattern: /\(\/А\)/gi, html: '</a>' },
+                { pattern: /\(\/КНОПКА\)/gi, html: '</button>' }
+            ];
+
+            for (const rule of tagMap) {
+                output = output.replace(rule.pattern, rule.html);
+            }
+
+            // 1. Ссылки
+            output = output.replace(/\(А\s+ХРЕФ=["']([^"']+)["']\)/gi, '<a href="$1" target="_blank">');
+
+            // 2. Кнопки со ссылкой
+            output = output.replace(
+                /\(КНОПКА\s+ХРЕФ=["']([^"']+)["']\)/gi,
+                `<button type="button" onclick="window.open('$1', '_blank')">`
+            );
+
+            // 3. Кнопки со звуком
+            output = output.replace(/\(КНОПКА\s+ЗВУК=["']([^"']+)["']\)/gi, (match, src) => {
+                const resolved = resolveAsset(src);
+                return `<button type="button" onclick="new Audio('${resolved}').play()">`;
+            });
+
+            // 4. Картинки
+            output = output.replace(/\(КАРТИНКА\s+ХРЕФ=["']([^"']+)["']\s*\/?\)/gi, (match, src) => {
+                const resolved = resolveAsset(src);
+                return `<img src="${resolved}" style="max-width: 100%; height: auto;">`;
+            });
+
+            // 5. Видео
+            output = output.replace(/\(ВИДЕО\s+ХРЕФ=["']([^"']+)["']\s*\/?\)/gi, (match, src) => {
+                const resolved = resolveAsset(src);
+                return `<video src="${resolved}" controls style="max-width: 100%;"></video>`;
+            });
+
+            // 6. Дизайн (фон, цвет текста, цвет заголовка, шрифт)
+            output = output.replace(/\(ДИЗАЙН([^)]*)\/?\)/gi, (match, attrs) => {
+                const bgMatch = attrs.match(/ФОН=["']([^"']+)["']/i);
+                const textMatch = attrs.match(/ТЕКСТ=["']([^"']+)["']/i);
+                const h1Match = attrs.match(/ЗАГОЛОВОК=["']([^"']+)["']/i);
+                const fontMatch = attrs.match(/ШРИФТ=["']([^"']+)["']/i);
+
+                const fixColor = (c) => c.toUpperCase() === 'YELLOV' ? 'YELLOW' : c;
+
+                let css = '<style>';
+                if (bgMatch || textMatch || fontMatch) {
+                    css += 'body {';
+                    if (bgMatch) css += `background-color: ${fixColor(bgMatch[1])} !important;`;
+                    if (textMatch) css += `color: ${fixColor(textMatch[1])} !important;`;
+                    if (fontMatch) css += `font-family: '${fontMatch[1]}', sans-serif !important;`;
+                    css += '}';
+                }
+                if (h1Match) {
+                    css += `h1 { color: ${fixColor(h1Match[1])} !important; }`;
+                }
+                css += '</style>';
+                return css;
+            });
+
+            return output;
+        }
+        function clearAssets() {
+            for (const key in assetMap) {
+                URL.revokeObjectURL(assetMap[key]);
+            }
+            assetMap = {};
+        }
+
+        function playSingleFile(file) {
+            if (!file) return;
+            if (!file.name.toLowerCase().endsWith('.timofeyscript')) {
+                alert('Ошибка плеера: поддерживаются только файлы с расширением .timofeyscript');
+                return;
+            }
+            clearAssets();
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                activeFileContent = e.target.result;
+                activeFileName = file.name;
+                renderRuntime();
+            };
+            reader.readAsText(file);
+        }
+
+        function playProjectFolder(fileList) {
+            const files = Array.from(fileList);
+            const scriptFile = files.find(f => f.name.toLowerCase() === 'index.timofeyscript') 
+                            || files.find(f => f.name.toLowerCase().endsWith('.timofeyscript'));
+
+            if (!scriptFile) {
+                alert('В выбранной папке не найден файл .timofeyscript!');
+                return;
+            }
+
+            clearAssets();
+            for (const f of files) {
+                if (f !== scriptFile) {
+                    assetMap[f.name] = URL.createObjectURL(f);
+                }
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                activeFileContent = e.target.result;
+                activeFileName = scriptFile.name;
+                renderRuntime();
+            };
+            reader.readAsText(scriptFile);
+        }
+
+        function renderRuntime() {
+            if (!activeFileContent) return;
+
+            const renderedDOM = parseTimofeyScript(activeFileContent);
+
+            const titleMatch = renderedDOM.match(/<title>(.*?)<\/title>/i);
+            const pageTitle = titleMatch ? titleMatch[1] : activeFileName;
+
+            statusBar.textContent = `▶ ${pageTitle} (${activeFileName})`;
+            document.title = `${pageTitle} — TimofeyScript Player`;
+
+            splashScreen.style.display = 'none';
+            runtimeFrame.style.display = 'block';
+
+            reloadBtn.disabled = false;
+            fullscreenBtn.disabled = false;
+            ejectBtn.disabled = false;
+
+            const doc = runtimeFrame.contentDocument || runtimeFrame.contentWindow.document;
+            doc.open();
+            doc.write(renderedDOM);
+            doc.close();
+        }
+
+        function ejectFile() {
+            clearAssets();
+            activeFileContent = null;
+            activeFileName = '';
+            filePicker.value = '';
+            folderPicker.value = '';
+
+            runtimeFrame.style.display = 'none';
+            splashScreen.style.display = 'flex';
+            statusBar.textContent = 'Ожидание файла...';
+            document.title = 'TimofeyScript Player';
+
+            reloadBtn.disabled = true;
+            fullscreenBtn.disabled = true;
+            ejectBtn.disabled = true;
+        }
+
+        filePicker.addEventListener('change', (e) => {
+            playSingleFile(e.target.files[0]);
+        });
+
+        folderPicker.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                playProjectFolder(e.target.files);
+            }
+        });
+
+        reloadBtn.addEventListener('click', renderRuntime);
+        ejectBtn.addEventListener('click', ejectFile);
+
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                stageArea.requestFullscreen().catch(err => console.log(err));
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        window.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            splashScreen.classList.add('dragover');
+        });
+
+        window.addEventListener('dragleave', (e) => {
+            if (e.relatedTarget === null) {
+                splashScreen.classList.remove('dragover');
+            }
+        });
+
+        window.addEventListener('drop', (e) => {
+            e.preventDefault();
+            splashScreen.classList.remove('dragover');
+            if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                if (e.dataTransfer.files.length > 1) {
+                    playProjectFolder(e.dataTransfer.files);
+                } else {
+                    playSingleFile(e.dataTransfer.files[0]);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
